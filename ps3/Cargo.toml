@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2021"
 description = "High-level SDK & hardware abstractions for the Sony PlayStation 3 (Cell Broadband Engine). Part of the `rust-ps3` project."
 license = "MIT OR Apache-2.0"
+readme = "../README.md"
+repository = "https://github.com/ZephyrCodesStuff/rust-ps3"
 
 [lib]
 crate-type = ["rlib"]
