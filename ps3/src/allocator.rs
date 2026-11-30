@@ -19,13 +19,13 @@ unsafe impl Source for Ps3Source {
         let chunk_size = min_size.max(4 * 1024 * 1024); // at least 4 MB
         let aligned_size = (chunk_size + 0xFFFF) & !0xFFFF;
 
-        match unsafe { sys_memory_allocate(aligned_size, SYS_MEMORY_PAGE_SIZE_64K) } {
-            Ok(ptr) => unsafe {
+        unsafe { sys_memory_allocate(aligned_size, SYS_MEMORY_PAGE_SIZE_64K) }.map_or(
+            Err(()),
+            |ptr| unsafe {
                 let _ = talc.claim(ptr, aligned_size);
                 Ok(())
             },
-            Err(_) => Err(()),
-        }
+        )
     }
 }
 
@@ -68,11 +68,13 @@ pub struct HeapStats {
 pub fn get_heap_stats() -> HeapStats {
     let talc = ALLOCATOR.lock();
     let counters = talc.counters();
-    HeapStats {
+    let stats = HeapStats {
         active_allocations: counters.allocation_count,
         active_bytes: counters.allocated_bytes,
         total_allocations: counters.total_allocation_count,
         total_allocated_bytes: counters.total_allocated_bytes,
         claimed_bytes: counters.claimed_bytes,
-    }
+    };
+    drop(talc);
+    stats
 }

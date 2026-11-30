@@ -5,3 +5,6 @@ sprx.s
 
 # copy this from `sprx.example.toml`
 sprx.toml
+
+# macOS metadata
+**/.DS_Store

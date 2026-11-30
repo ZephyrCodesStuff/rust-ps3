@@ -3,8 +3,7 @@
 // -----------------------------------------------------------------------------
 // Memory Constants
 // -----------------------------------------------------------------------------
-pub const SYS_MEMORY_PAGE_SIZE_64K: u64 = 0x200;
-pub const SYS_MEMORY_PAGE_SIZE_1M: u64 = 0x400;
+pub use ps3_sys::raw::{SYS_MEMORY_PAGE_SIZE_1M, SYS_MEMORY_PAGE_SIZE_64K};
 
 // -----------------------------------------------------------------------------
 // System Module IDs
@@ -50,7 +49,7 @@ pub struct SockAddrIn {
 }
 
 impl SockAddrIn {
-    pub fn new(ip: [u8; 4], port: u16) -> Self {
+    pub const fn new(ip: [u8; 4], port: u16) -> Self {
         let sin_addr = u32::from_be_bytes(ip);
         Self {
             sin_len: core::mem::size_of::<Self>() as u8,

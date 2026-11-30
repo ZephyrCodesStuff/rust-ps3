@@ -29,6 +29,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-rsx-triangle"
+version = "0.1.0"
+dependencies = [
+ "ps3",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -54,6 +61,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lv2-smoke"
+version = "0.1.0"
+dependencies = [
+ "ps3",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -74,6 +88,7 @@ version = "0.1.0"
 dependencies = [
  "lock_api",
  "ps3-macros",
+ "ps3-sys",
  "serde",
  "talc",
  "toml",
@@ -89,6 +104,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ps3-sys"
+version = "0.1.0"
+dependencies = [
+ "rustc-std-workspace-core",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -96,6 +118,12 @@ checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
 ]
+
+[[package]]
+name = "rustc-std-workspace-core"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa9c45b374136f52f2d6311062c7146bff20fec063c3f5d46a410bd937746955"
 
 [[package]]
 name = "scopeguard"

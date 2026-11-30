@@ -35,7 +35,7 @@ echo "===> 3. Building & linking '$PACKAGE_NAME' with mold..."
 cargo +nightly build \
     --target powerpc64-sony-ps3.json \
     -Z unstable-options \
-    -Z build-std=core,alloc,compiler_builtins \
+    -Z build-std=alloc \
     -Z json-target-spec \
     -p "$PACKAGE_NAME"
 
