@@ -61,7 +61,8 @@ See `examples/` directory for sample programs (`examples/hello-world` and `examp
   - [x] Texture sampling and GPU memory copies
   - [x] VRAM allocation, main-memory mapping, and GPU semaphore labels
   - [x] Double buffering, GCM callbacks, and tiled and Z-cull bindings
-- [ ] `std` support
+- [x] `std` support*
+  - See [ZephyrCodesStuff/rust](https://github.com/ZephyrCodesStuff/rust) for the Rust standard library implementation
 - [ ] Automated self / `EBOOT.BIN` packaging
 
 ### Toolchain
