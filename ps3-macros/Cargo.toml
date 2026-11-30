@@ -2,7 +2,7 @@
 name = "ps3-macros"
 version = "0.1.0"
 edition = "2021"
-description = "Procedural macros for the PlayStation 3 Rust SDK"
+description = "Procedural macros for the PlayStation 3 Rust SDK. Part of the `rust-ps3` project."
 license = "MIT OR Apache-2.0"
 
 [lib]
