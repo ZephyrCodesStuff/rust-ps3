@@ -19,8 +19,8 @@ sdk-crashdump = ["sdk-imports"]
 rsx = []
 
 [dependencies]
-ps3-macros = { path = "../ps3-macros" }
-ps3-sys = { path = "../ps3-sys", default-features = false }
+ps3-macros = { version = "0.1.0", path = "../ps3-macros" }
+ps3-sys = { version = "0.1.0", path = "../ps3-sys", default-features = false }
 
 talc = { version = "5.1", default-features = false, features = ["counters"] }
 lock_api = { version = "0.4", default-features = false }
