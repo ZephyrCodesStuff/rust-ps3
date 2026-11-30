@@ -1,5 +1,5 @@
 use super::raw::{self, SysPpuThreadParams, SysPrxStartStopModuleOption};
-use crate::sys::error::{CELL_EFAULT, CELL_EINVAL, CELL_OK};
+use crate::error::{CELL_EFAULT, CELL_EINVAL, CELL_OK};
 
 type ModuleCommand = unsafe fn(u32, u64, *mut SysPrxStartStopModuleOption) -> i32;
 
@@ -134,7 +134,12 @@ unsafe fn run_prx_callback(
 
 /// Calls an LV2 compact descriptor while keeping the caller's TOC outside
 /// the callback's linkage and parameter save areas and the Rust red zone.
-pub(crate) unsafe fn call_compact(address: u64, a0: u64, a1: u64, a2: u64) -> i32 {
+///
+/// # Safety
+///
+/// `address` must point to a valid CellOS compact function descriptor whose
+/// target accepts `(a0, a1, a2)` using the PPU C ABI.
+pub unsafe fn call_compact(address: u64, a0: u64, a1: u64, a2: u64) -> i32 {
     let result: i64;
     unsafe {
         core::arch::asm!(

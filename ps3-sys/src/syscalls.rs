@@ -82,7 +82,7 @@ macro_rules! define_syscalls {
             #[doc = "The running firmware must implement this selector with this register layout."]
             #[inline]
             $vis unsafe fn $name($($arg: $ty),*) -> $ret {
-                invoke!($crate::sys::syscalls::nr::$nr $(, $arg)*) as $ret
+                invoke!($crate::syscalls::nr::$nr $(, $arg)*) as $ret
             }
         )*
     };
@@ -100,16 +100,17 @@ macro_rules! define_syscall_actions {
             #[doc = "The running firmware must implement this selector with this register layout."]
             #[inline]
             $vis unsafe fn $name($($arg: $ty),*) {
-                let _ = invoke!($crate::sys::syscalls::nr::$nr $(, $arg)*);
+                let _ = invoke!($crate::syscalls::nr::$nr $(, $arg)*);
             }
         )*
     };
 }
 
 mod compat;
-#[cfg(feature = "rsx")]
-pub(crate) use compat::call_compact;
+pub use compat::call_compact;
+pub mod fs;
 mod mmapper;
+pub mod net;
 pub mod portable;
 pub mod raw;
 
@@ -278,4 +279,24 @@ pub fn sys_process_exit(status: i32) -> ! {
         sys_process_exit_raw(status);
         loop {}
     }
+}
+
+/// Maximum byte count accepted per call by [`sys_ss_random_number_generator`].
+pub const SYS_SS_RANDOM_NUMBER_MAX_SIZE: usize = 4096;
+
+/// Fills `buf` with `size` random bytes (Syscall 865: `sys_ss_random_number_generator`).
+///
+/// Use `id = 2` for the standard user-mode PRNG (matching `sys_get_random_number`).
+///
+/// # Safety
+///
+/// `buf` must be writable for `size` bytes.
+#[inline]
+pub unsafe fn sys_ss_random_number_generator(
+    id: u64,
+    buf: *mut core::ffi::c_void,
+    size: u64,
+) -> i32 {
+    const SYS_SS_RANDOM_NUMBER_GENERATOR: u64 = 865;
+    invoke!(SYS_SS_RANDOM_NUMBER_GENERATOR, id, buf, size) as i32
 }

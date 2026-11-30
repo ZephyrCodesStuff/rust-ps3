@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "ps3",
+    "ps3-sys",
     "ps3-macros",
     "examples/*",
     "tests/lv2-smoke",

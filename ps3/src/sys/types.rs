@@ -3,8 +3,7 @@
 // -----------------------------------------------------------------------------
 // Memory Constants
 // -----------------------------------------------------------------------------
-pub const SYS_MEMORY_PAGE_SIZE_64K: u64 = 0x200;
-pub const SYS_MEMORY_PAGE_SIZE_1M: u64 = 0x400;
+pub use ps3_sys::raw::{SYS_MEMORY_PAGE_SIZE_1M, SYS_MEMORY_PAGE_SIZE_64K};
 
 // -----------------------------------------------------------------------------
 // System Module IDs

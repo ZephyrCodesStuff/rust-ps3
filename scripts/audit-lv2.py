@@ -7,8 +7,9 @@ from pathlib import Path
 import re
 import subprocess
 
-PS3 = Path(__file__).resolve().parents[1] / "ps3"
-SYSCALLS = PS3 / "src/sys/syscalls"
+ROOT = Path(__file__).resolve().parents[1]
+PS3 = ROOT / "ps3"
+SYSCALLS = ROOT / "ps3-sys/src/syscalls"
 SDK_DEFINE = re.compile(r"^\s*#\s*define\s+(_?SYS_[A-Z0-9_]+)\s+(\d+)\b", re.M)
 SDK_INLINE = re.compile(
     r"\b(?:inline|__inline__)\s+([\w ]+?)\s+(\w+)\s*\(([^;{}()]*)\)\s*"

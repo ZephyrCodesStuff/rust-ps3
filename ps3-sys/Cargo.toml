@@ -1,0 +1,20 @@
+[package]
+name = "ps3-sys"
+version = "0.1.0"
+edition = "2021"
+description = "Low-level Sony PlayStation 3 (CellOS LV2) syscall bindings"
+license = "MIT OR Apache-2.0"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+core = { version = "1.0.0", optional = true, package = "rustc-std-workspace-core" }
+
+[features]
+rustc-dep-of-std = ["dep:core"]
+
+default = ["sdk-370"]
+sdk-370 = []
+sdk-270 = []
+sdk-192 = []

@@ -12,7 +12,8 @@ pub const SYS_MEMORY_ATTR_READ_WRITE: u64 = 0x40000;
 pub const SYS_MEMORY_ATTR_READ_ONLY: u64 = 0x80000;
 pub const SYS_MEMORY_PROT_MASK: u64 = 0xf0000;
 
-pub use crate::sys::types::{SYS_MEMORY_PAGE_SIZE_1M, SYS_MEMORY_PAGE_SIZE_64K};
+pub const SYS_MEMORY_PAGE_SIZE_64K: u64 = 0x200;
+pub const SYS_MEMORY_PAGE_SIZE_1M: u64 = 0x400;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]

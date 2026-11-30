@@ -148,7 +148,7 @@ Buffers** enabled.
 
 ## LV2 syscall bindings
 
-`ps3::sys::raw` contains the direct LV2 calls defined inline by the official
+The low-level LV2 syscall bindings live in the standalone, zero-dependency `#![no_std]` crate `ps3-sys` (also re-exported under `ps3::sys`). `ps3_sys::raw` (`ps3::sys::raw`) contains the direct LV2 calls defined inline by the official
 PPU SDK, with Rust types for their arguments and results. The target uses
 64-bit registers and Rust pointers. Embedded SDK pointers and `size_t`
 fields retain their 32-bit CellOS representation. Compile-time assertions

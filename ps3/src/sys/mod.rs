@@ -1,5 +1,6 @@
 //! Low-level PlayStation 3 Level 2 (LV2) Kernel bindings and types.
 
+#[cfg(feature = "sdk-imports")]
 macro_rules! assert_layout {
     ($ty:ty, $size:literal, $align:literal $(, $field:ident = $offset:literal)* $(,)?) => {
         const _: () = {
@@ -11,11 +12,11 @@ macro_rules! assert_layout {
 }
 
 pub mod entry;
-pub mod error;
+pub use ps3_sys::error;
 #[cfg(feature = "sdk-imports")]
 pub mod sdk;
-pub mod syscalls;
+pub use ps3_sys::syscalls;
 pub mod types;
 
-pub use syscalls::*;
+pub use ps3_sys::syscalls::*;
 pub use types::*;
