@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "ps3"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lock_api",
  "ps3-macros",
@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "ps3-sys"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rustc-std-workspace-core",
 ]
