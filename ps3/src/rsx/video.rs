@@ -121,7 +121,7 @@ impl Cursor {
     /// Keep that allocation reserved and unchanged while the cursor can
     /// display it. The SDK requires `IMAGE_ALIGNMENT` alignment.
     pub unsafe fn set_image_offset(offset: u32) -> Result<(), Error> {
-        if offset % Self::IMAGE_ALIGNMENT != 0 {
+        if !offset.is_multiple_of(Self::IMAGE_ALIGNMENT) {
             return Err(Error::InvalidArgument);
         }
         Error::status(unsafe { raw::set_cursor_image_offset(offset) })

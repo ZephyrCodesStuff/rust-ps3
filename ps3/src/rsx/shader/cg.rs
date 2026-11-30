@@ -75,7 +75,7 @@ impl Parameter<'_> {
     pub fn embedded_offsets(&self) -> Result<impl ExactSizeIterator<Item = u32> + '_, ShaderError> {
         Ok(self
             .offset_bytes()?
-            .chunks_exact(4)
+            .as_chunks::<4>().0.iter()
             .map(|offset| be32(offset, 0)))
     }
 
@@ -126,7 +126,7 @@ impl<'a> Program<'a> {
             return Err(ShaderError);
         }
         let code_size = be32(image, 24) as usize;
-        if code_size == 0 || code_size % INSTRUCTION_SIZE != 0 {
+        if code_size == 0 || !code_size.is_multiple_of(INSTRUCTION_SIZE) {
             return Err(ShaderError);
         }
         let parameter_count = be32(image, 12) as usize;
@@ -142,17 +142,17 @@ impl<'a> Program<'a> {
         })
     }
 
-    pub fn profile(&self) -> Profile {
+    pub const fn profile(&self) -> Profile {
         self.profile
     }
 
-    pub fn microcode(&self) -> &'a [u8] {
+    pub const fn microcode(&self) -> &'a [u8] {
         self.code
     }
 
     pub fn parameters(&self) -> impl ExactSizeIterator<Item = Parameter<'a>> + '_ {
         self.parameters
-            .chunks_exact(PARAMETER_BYTES)
+            .as_chunks::<PARAMETER_BYTES>().0.iter()
             .enumerate()
             .map(|(index, p)| {
                 let default_value = be32(p, 20);
@@ -319,9 +319,9 @@ impl Context {
 
         // Validate the whole reflected range before emitting any packet.
         let mut vectors = [[0.0; 4]; 4];
-        for row in 0..rows {
+        for (row, vector) in vectors.iter_mut().enumerate().take(rows) {
             let start = row * columns;
-            vectors[row][..columns].copy_from_slice(&value[start..start + columns]);
+            vector[..columns].copy_from_slice(&value[start..start + columns]);
         }
         let contiguous = (1..rows).all(|row| registers[row] == registers[row - 1] + 1);
         if rows == 4
@@ -417,7 +417,7 @@ impl Context {
         }
         // Validate and retain the row tables before queuing any transfer.
         let mut row_offsets: [&[u8]; 4] = [&[]; 4];
-        for row in 0..rows {
+        for (row, slot) in row_offsets.iter_mut().enumerate().take(rows) {
             let record = if rows == 1 {
                 region(parameter.image, first_parameter as u32, PARAMETER_BYTES)
             } else {
@@ -436,7 +436,7 @@ impl Context {
             };
             let indices = embedded_indices(offsets, code_size, (row_bytes / 4) as usize)
                 .map_err(|_| Error::InvalidArgument)?;
-            row_offsets[row] = offsets;
+            *slot = offsets;
             let source_offset = source
                 .offset
                 .checked_add(
@@ -456,8 +456,7 @@ impl Context {
                 .checked_add(row_bytes - 1)
                 .ok_or(Error::InvalidArgument)?;
         }
-        for row in 0..rows {
-            let offsets = row_offsets[row];
+        for (row, &offsets) in row_offsets.iter().enumerate().take(rows) {
             let indices = embedded_indices(offsets, code_size, (row_bytes / 4) as usize)
                 .map_err(|_| Error::InvalidArgument)?;
             let source_offset = source.offset + row as u32 * row_bytes;

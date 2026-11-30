@@ -9,15 +9,15 @@ pub struct Framebuffer {
 }
 
 impl Framebuffer {
-    pub fn storage(&self) -> &Buffer {
+    pub const fn storage(&self) -> &Buffer {
         &self.buffer
     }
 
-    pub fn resolution(&self) -> video::Resolution {
+    pub const fn resolution(&self) -> video::Resolution {
         self.size
     }
 
-    pub fn pitch(&self) -> u32 {
+    pub const fn pitch(&self) -> u32 {
         self.pitch
     }
 
@@ -118,7 +118,7 @@ impl Swapchain {
 
     /// Returns the buffer available for drawing. Wait for the pending flip
     /// before starting another frame when this returns `None`.
-    pub fn back_buffer(&self) -> Option<&Framebuffer> {
+    pub const fn back_buffer(&self) -> Option<&Framebuffer> {
         if self.pending {
             None
         } else {

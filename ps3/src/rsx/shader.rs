@@ -48,7 +48,7 @@ pub(super) fn embedded_indices(
         return Err(ShaderError);
     }
     let length = value_count * 4;
-    let indices = offsets.chunks_exact(4).map(|bytes| be32(bytes, 0) as usize);
+    let indices = offsets.as_chunks::<4>().0.iter().map(|bytes| be32(bytes, 0) as usize);
     if indices
         .clone()
         .any(|index| index % 4 != 0 || index.checked_add(length).is_none_or(|end| end > code_size))
@@ -63,7 +63,7 @@ fn patch_embedded(offsets: &[u8], microcode: &mut [u8], value: &[f32]) -> Result
     let length = value.len() * 4;
     for index in indices {
         for (word, float) in microcode[index..index + length]
-            .chunks_exact_mut(4)
+            .as_chunks_mut::<4>().0.iter_mut()
             .zip(value)
         {
             word.copy_from_slice(&float.to_bits().rotate_left(16).to_be_bytes());
@@ -189,7 +189,7 @@ impl Context {
         start: u32,
         code: &[u8],
     ) -> Result<(), Error> {
-        if code.is_empty() || code.len() % INSTRUCTION_SIZE != 0 {
+        if code.is_empty() || !code.len().is_multiple_of(INSTRUCTION_SIZE) {
             return Err(Error::InvalidArgument);
         }
         let count = code.len() / INSTRUCTION_SIZE;
@@ -415,7 +415,7 @@ impl Context {
 
 fn fragment_address(location: Location, offset: u32) -> Result<u32, Error> {
     let dma_context = u32::from(location as u8) + 1;
-    if offset % (64 * dma_context) != 0 || offset >= 0x2000_0000 {
+    if !offset.is_multiple_of(64 * dma_context) || offset >= 0x2000_0000 {
         return Err(Error::InvalidArgument);
     }
     Ok(offset | dma_context)

@@ -276,7 +276,7 @@ impl Default for Sampler {
 
 impl Sampler {
     /// Sets the comparison used when the shader samples a depth texture.
-    pub fn with_depth_compare(mut self, compare: Compare) -> Self {
+    pub const fn with_depth_compare(mut self, compare: Compare) -> Self {
         self.compare = (compare as u32 - Compare::Never as u32) as u8;
         self
     }
@@ -422,7 +422,7 @@ impl Texture {
         if width == 0
             || height == 0
             || offset % 128 != 0
-            || pitch % bytes_per_texel != 0
+            || !pitch.is_multiple_of(bytes_per_texel)
             || pitch < u32::from(width) * bytes_per_texel
             || pitch > 0x000f_ffff
         {
@@ -728,7 +728,7 @@ impl Context {
         if slot >= 4
             || texture.cubemap != 0
             || texture.offset % 128 != 0
-            || texture.pitch % bytes_per_pixel != 0
+            || !texture.pitch.is_multiple_of(bytes_per_pixel)
             || texture.pitch < u32::from(texture.width) * bytes_per_pixel
             || min_lod > max_lod
             || max_lod > 0xfff

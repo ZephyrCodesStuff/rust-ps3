@@ -80,6 +80,7 @@ macro_rules! define_syscalls {
             #[doc = "# Safety"]
             #[doc = "The caller must meet the LV2 contract for all addresses, lengths, handles and flags."]
             #[doc = "The running firmware must implement this selector with this register layout."]
+            #[allow(clippy::too_many_arguments)]
             #[inline]
             $vis unsafe fn $name($($arg: $ty),*) -> $ret {
                 invoke!($crate::syscalls::nr::$nr $(, $arg)*) as $ret
@@ -167,6 +168,10 @@ pub unsafe fn sys_tty_read(channel: u64, buf: *mut u8, len: usize, read_len: *mu
 }
 
 /// Sleeps the current PPU thread and returns the LV2 status.
+///
+/// # Safety
+///
+/// The running firmware must implement `SYS_TIMER_USLEEP`.
 #[inline]
 pub unsafe fn sys_timer_usleep_raw(usecs: u64) -> i32 {
     unsafe { raw::sys_timer_usleep(usecs) }
@@ -250,9 +255,14 @@ pub fn sys_time_get_system_time() -> u64 {
 }
 
 /// Allocates virtual memory pages from the LV2 kernel.
+///
+/// # Safety
+///
+/// `size` and `flags` must satisfy LV2's page alignment and allocation requirements.
+/// The returned allocation must be released with [`sys_memory_free`].
 pub unsafe fn sys_memory_allocate(size: usize, flags: u64) -> Result<*mut u8, i32> {
     let mut out_addr: u32 = 0;
-    let ret = sys_memory_allocate_raw(size, flags, &mut out_addr);
+    let ret = unsafe { sys_memory_allocate_raw(size, flags, &mut out_addr) };
 
     if ret == 0 {
         Ok(out_addr as usize as *mut u8)
@@ -262,22 +272,28 @@ pub unsafe fn sys_memory_allocate(size: usize, flags: u64) -> Result<*mut u8, i3
 }
 
 /// Queries total and available user memory.
+///
+/// # Safety
+///
+/// The running firmware must implement `SYS_MEMORY_GET_USER_MEMORY_SIZE`.
 pub unsafe fn sys_memory_get_user_memory_size() -> Result<(u32, u32), i32> {
     let mut mem_info: [u32; 2] = [0, 0];
-    let ret = sys_memory_get_user_memory_size_raw(&mut mem_info);
+    let ret = unsafe { sys_memory_get_user_memory_size_raw(&mut mem_info) };
 
     if ret == 0 {
-        Ok((mem_info[0], mem_info[1]))
+        Ok(mem_info.into())
     } else {
         Err(ret)
     }
 }
 
-/// Terminates the current process (Syscall 3: SYS_PROCESS_EXIT).
+/// Terminates the current process (Syscall 3: `SYS_PROCESS_EXIT`).
 pub fn sys_process_exit(status: i32) -> ! {
     unsafe {
         sys_process_exit_raw(status);
-        loop {}
+        loop {
+            core::hint::spin_loop();
+        }
     }
 }
 

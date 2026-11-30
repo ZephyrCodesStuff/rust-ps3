@@ -20,19 +20,19 @@ pub struct Buffer {
 }
 
 impl Buffer {
-    pub fn location(&self) -> Location {
+    pub const fn location(&self) -> Location {
         self.location
     }
 
-    pub fn address(&self) -> u32 {
+    pub const fn address(&self) -> u32 {
         self.address
     }
 
-    pub fn offset(&self) -> u32 {
+    pub const fn offset(&self) -> u32 {
         self.offset
     }
 
-    pub fn size(&self) -> u32 {
+    pub const fn size(&self) -> u32 {
         self.size
     }
 
@@ -123,7 +123,7 @@ impl LocalArena {
         })
     }
 
-    pub fn unused_bytes(&self) -> u32 {
+    pub const fn unused_bytes(&self) -> u32 {
         self.end - self.next
     }
 
@@ -133,7 +133,7 @@ impl LocalArena {
     ///
     /// All previous buffer handles, scanout registrations, and outstanding
     /// GPU or CPU accesses to this arena must have been released.
-    pub unsafe fn reset(&mut self) {
+    pub const unsafe fn reset(&mut self) {
         self.next = self.start;
     }
 }
@@ -301,7 +301,7 @@ impl Context {
         user_flags: Option<u32>,
     ) -> Result<Buffer, Error> {
         let address = mapping_address(memory, size)?;
-        if offset as usize % IO_ALIGN != 0 || offset.checked_add(size - 1).is_none() {
+        if !(offset as usize).is_multiple_of(IO_ALIGN) || offset.checked_add(size - 1).is_none() {
             return Err(Error::InvalidArgument);
         }
         match user_flags {
@@ -330,8 +330,8 @@ fn mapping_address(memory: *mut u8, size: u32) -> Result<u32, Error> {
     let address = u32::try_from(memory as usize).map_err(|_| Error::InvalidArgument)?;
     if address == 0
         || size == 0
-        || address as usize % IO_ALIGN != 0
-        || size as usize % IO_ALIGN != 0
+        || !(address as usize).is_multiple_of(IO_ALIGN)
+        || !(size as usize).is_multiple_of(IO_ALIGN)
         || address.checked_add(size - 1).is_none()
     {
         return Err(Error::InvalidArgument);

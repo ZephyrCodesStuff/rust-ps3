@@ -2,7 +2,7 @@
 name = "ps3"
 version = "0.1.0"
 edition = "2021"
-description = "A Rust runtime and SDK for the Sony PlayStation 3 (Cell Broadband Engine)"
+description = "High-level SDK & hardware abstractions for the Sony PlayStation 3 (Cell Broadband Engine). Part of the `rust-ps3` project."
 license = "MIT OR Apache-2.0"
 
 [lib]

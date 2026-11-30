@@ -457,12 +457,12 @@ impl Context {
 
     /// Selects point sprites. The coordinate mask uses bits 0–9 for TEX0–TEX9.
     pub fn set_point_sprite(&mut self, sprite: Option<(PointSpriteR, u16)>) -> Result<(), Error> {
-        let (enabled, control) = match sprite {
-            Some((r, mask)) if mask <= 0x03ff => (1, 1 | (r as u32) << 1 | u32::from(mask) << 8),
+        let words = match sprite {
+            Some((r, mask)) if mask <= 0x03ff => [1, 1 | (r as u32) << 1 | u32::from(mask) << 8],
             Some(_) => return Err(Error::InvalidArgument),
-            None => (0, 0),
+            None => [0, 0],
         };
-        unsafe { self.write_method(nv4097::SET_POINT_PARAMS_ENABLE, true, &[enabled, control]) }
+        unsafe { self.write_method(nv4097::SET_POINT_PARAMS_ENABLE, true, &words) }
     }
 
     /// Sets the fog equation and its two shader parameters.
@@ -604,10 +604,10 @@ impl Context {
     }
 
     pub fn set_logic_op(&mut self, operation: Option<LogicOp>) -> Result<(), Error> {
-        let words = match operation {
-            Some(op) => [packet(0x0374, 2), 1, op as u32],
-            None => [packet(0x0374, 2), 0, LogicOp::Copy as u32],
-        };
+        let words = operation.map_or_else(
+            || [packet(0x0374, 2), 0, LogicOp::Copy as u32],
+            |op| [packet(0x0374, 2), 1, op as u32],
+        );
         unsafe { self.write_words(&[&words]) }
     }
 

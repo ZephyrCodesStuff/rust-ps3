@@ -1,3 +1,5 @@
+#![allow(clippy::redundant_pub_crate)]
+
 pub const SYS_PPU_THREAD_CREATE_JOINABLE: u64 = 0x1;
 pub const SYS_PPU_THREAD_CREATE_INTERRUPT: u64 = 0x2;
 

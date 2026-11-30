@@ -2,7 +2,7 @@
 name = "ps3-sys"
 version = "0.1.0"
 edition = "2021"
-description = "Low-level Sony PlayStation 3 (CellOS LV2) syscall bindings"
+description = "Low-level Sony PlayStation 3 (CellOS LV2) syscall bindings. Part of the `rust-ps3` project."
 license = "MIT OR Apache-2.0"
 
 [lib]

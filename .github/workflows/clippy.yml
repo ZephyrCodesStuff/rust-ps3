@@ -1,0 +1,38 @@
+name: Clippy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  clippy:
+    name: Run cargo clippy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust nightly toolchain
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: clippy, rust-src
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Run cargo clippy on ps3-sys and ps3 (deny warnings + nursery)
+        run: |
+          cargo clippy -Z build-std=core -p ps3-sys -- -D warnings -D clippy::nursery
+          cargo clippy -Z build-std=core -p ps3-sys --no-default-features --features sdk-270 -- -D warnings -D clippy::nursery
+          cargo clippy -Z build-std=core -p ps3-sys --no-default-features --features sdk-192 -- -D warnings -D clippy::nursery
+          cargo clippy -Z build-std=core,alloc -p ps3 --features sdk-imports,sdk-debug,sdk-crashdump,rsx -- -D warnings -D clippy::nursery
+          cargo clippy -Z build-std=core,alloc -p ps3 --no-default-features --features sdk-270,sdk-imports,sdk-debug,sdk-crashdump,rsx -- -D warnings -D clippy::nursery
+          cargo clippy -Z build-std=core,alloc -p ps3 --no-default-features --features sdk-192,sdk-imports,sdk-debug,sdk-crashdump,rsx -- -D warnings -D clippy::nursery

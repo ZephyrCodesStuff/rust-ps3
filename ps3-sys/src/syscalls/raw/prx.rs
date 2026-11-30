@@ -2,7 +2,7 @@
 /// encoded as 64-bit values. An absent callback is returned as `u64::MAX`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct SysPrxStartStopModuleOption {
+pub struct SysPrxStartStopModuleOption {
     pub size: u64,
     pub command: u64,
     pub entry: u64,
@@ -26,6 +26,6 @@ impl SysPrxStartStopModuleOption {
 assert_layout!(SysPrxStartStopModuleOption, 40, 8, entry = 16, entry2 = 32);
 
 define_syscalls! {
-    pub(crate) unsafe fn _sys_prx_start_module(id: u32, flags: u64, option: *mut SysPrxStartStopModuleOption) -> i32 = _SYS_PRX_START_MODULE;
-    pub(crate) unsafe fn _sys_prx_stop_module(id: u32, flags: u64, option: *mut SysPrxStartStopModuleOption) -> i32 = _SYS_PRX_STOP_MODULE;
+    pub unsafe fn _sys_prx_start_module(id: u32, flags: u64, option: *mut SysPrxStartStopModuleOption) -> i32 = _SYS_PRX_START_MODULE;
+    pub unsafe fn _sys_prx_stop_module(id: u32, flags: u64, option: *mut SysPrxStartStopModuleOption) -> i32 = _SYS_PRX_STOP_MODULE;
 }

@@ -75,7 +75,7 @@ pub struct Label {
 }
 
 impl Label {
-    pub fn index(&self) -> u8 {
+    pub const fn index(&self) -> u8 {
         self.index
     }
 
@@ -318,6 +318,7 @@ impl Context {
         let address =
             unsafe { raw::get_report_data_address_location(slot.index, slot.location as u32) };
         let address = NonNull::new(address).ok_or(Error::InvalidContext)?;
+        #[allow(clippy::volatile_composites)]
         Ok(unsafe { address.as_ptr().read_volatile() })
     }
 
@@ -425,6 +426,7 @@ impl Context {
         }
         let address = NonNull::new(unsafe { raw::get_notify_data_address(u32::from(index)) })
             .ok_or(Error::InvalidContext)?;
+        #[allow(clippy::volatile_composites)]
         Ok(unsafe { address.as_ptr().read_volatile() })
     }
 }

@@ -383,7 +383,7 @@ impl Context {
             }
             let mut packed = [0; 256];
             for block in indices.chunks(512) {
-                for (word, pair) in packed.iter_mut().zip(block.chunks_exact(2)) {
+                for (word, pair) in packed.iter_mut().zip(block.as_chunks::<2>().0) {
                     *word = u32::from(pair[0]) | (u32::from(pair[1]) << 16);
                 }
                 self.write_method(nv4097::ARRAY_ELEMENT16, false, &packed[..block.len() / 2])?;
@@ -671,7 +671,7 @@ impl Context {
             return Ok(());
         }
         let bytes = index_type.bytes();
-        if count - 1 > MAX_DRAW_INDEX || offset % bytes != 0 || offset >= 0x2000_0000 {
+        if count - 1 > MAX_DRAW_INDEX || !offset.is_multiple_of(bytes) || offset >= 0x2000_0000 {
             return Err(Error::InvalidArgument);
         }
         // End the first batch at a 128-byte boundary if the base is unaligned.

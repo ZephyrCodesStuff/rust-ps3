@@ -10,7 +10,7 @@ const LINEAR_SURFACE: u32 = 0x3133_71c3;
 const SWIZZLED_SURFACE: u32 = 0x3133_7a73;
 const BLIT_BLOCK: u32 = 1024;
 
-fn inline_transfer_setup(location: Location, destination: u32, words: usize) -> [u32; 11] {
+const fn inline_transfer_setup(location: Location, destination: u32, words: usize) -> [u32; 11] {
     let extent = (1 << 16) | words as u32;
     [
         nv3062::SET_CONTEXT_DMA_IMAGE_DESTIN.header(1, true),
@@ -215,6 +215,7 @@ impl TransferMemory {
 impl TransferScale {
     /// Builds a scaler operation with explicit Cell GCM formats and modes.
     /// The input image is scaled in full to `destination`.
+    #[allow(clippy::too_many_arguments)]
     pub fn configured(
         source: TransferMemory,
         extent: [u16; 2],
@@ -311,7 +312,7 @@ impl TransferSurface {
         }
     }
 
-    pub fn argb8(offset: u32, pitch: u16) -> Self {
+    pub const fn argb8(offset: u32, pitch: u16) -> Self {
         Self::new(TransferSurfaceFormat::A8R8G8B8, offset, pitch)
     }
 }
@@ -357,7 +358,7 @@ impl Context {
         let height = u32::from(rect.height);
         let [dst_x, dst_y] = origin.map(u32::from);
         if (u32::from(rect.x) + width) * pixel_bytes > u32::from(src_pitch)
-            || source.offset % pixel_bytes.min(4) != 0
+            || !source.offset.is_multiple_of(pixel_bytes.min(4))
         {
             return Err(Error::InvalidArgument);
         }
@@ -835,7 +836,7 @@ fn checked_offset(base: u32, x_bytes: u32, y: u32, pitch: u32) -> Result<u32, Er
         .map_err(|_| Error::InvalidArgument)
 }
 
-fn image_formats(element_bytes: u32) -> (u32, u16) {
+const fn image_formats(element_bytes: u32) -> (u32, u16) {
     if element_bytes == 2 {
         (7, 4)
     } else {

@@ -86,14 +86,14 @@ impl<'a> VertexProgram<'a> {
         })
     }
 
-    pub fn microcode(&self) -> &'a [u8] {
+    pub const fn microcode(&self) -> &'a [u8] {
         self.code
     }
 
     pub fn initial_constants(&self) -> impl ExactSizeIterator<Item = (u16, [f32; 4])> + '_ {
         self.constant_slots
-            .chunks_exact(2)
-            .zip(self.constant_values.chunks_exact(16))
+            .as_chunks::<2>().0.iter()
+            .zip(self.constant_values.as_chunks::<16>().0.iter())
             .map(|(slot, value)| {
                 (
                     be16(slot, 0),
@@ -126,11 +126,11 @@ impl<'a> FragmentProgram<'a> {
         })
     }
 
-    pub fn microcode(&self) -> &'a [u8] {
+    pub const fn microcode(&self) -> &'a [u8] {
         self.code
     }
 
-    pub fn configuration_at(&self, offset: u32) -> FragmentConfiguration {
+    pub const fn configuration_at(&self, offset: u32) -> FragmentConfiguration {
         FragmentConfiguration {
             offset,
             ..self.config
@@ -140,7 +140,7 @@ impl<'a> FragmentProgram<'a> {
     /// Preserves the vertex shader's user clip outputs in the fragment input
     /// mask. The SDK's `userclip_gcm` sample copies vertex output bits 6–11
     /// into this mask because GCM derives the vertex output mask from it.
-    pub fn configuration_at_with_vertex_output_mask(
+    pub const fn configuration_at_with_vertex_output_mask(
         &self,
         offset: u32,
         vertex_output_mask: u32,

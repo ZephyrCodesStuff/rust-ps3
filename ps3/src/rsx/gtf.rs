@@ -44,7 +44,7 @@ impl<'a> File<'a> {
         if texture_bytes > data.len() - end {
             return Err(Error::InvalidArgument);
         }
-        for attribute in attributes.chunks_exact(ATTRIBUTE_BYTES) {
+        for attribute in attributes.as_chunks::<ATTRIBUTE_BYTES>().0 {
             let offset = u32_at(attribute, 4) as usize;
             let length = u32_at(attribute, 8) as usize;
             if offset < end
@@ -63,12 +63,12 @@ impl<'a> File<'a> {
         })
     }
 
-    pub fn version(&self) -> u32 {
+    pub const fn version(&self) -> u32 {
         self.version
     }
 
     pub fn images(&self) -> impl ExactSizeIterator<Item = Image<'a>> + '_ {
-        self.attributes.chunks_exact(ATTRIBUTE_BYTES).map(|attr| {
+        self.attributes.as_chunks::<ATTRIBUTE_BYTES>().0.iter().map(|attr| {
             let offset = u32_at(attr, 4) as usize;
             let length = u32_at(attr, 8) as usize;
             let tex = &attr[12..];

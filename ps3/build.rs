@@ -29,10 +29,10 @@ impl Default for ProcessConfig {
     }
 }
 
-fn default_priority() -> u32 {
+const fn default_priority() -> u32 {
     1001
 }
-fn default_stack_size() -> u32 {
+const fn default_stack_size() -> u32 {
     0x0010_0000
 }
 
@@ -46,7 +46,7 @@ struct LibraryConfig {
     functions: Vec<FunctionConfig>,
 }
 
-fn default_module_id() -> u16 {
+const fn default_module_id() -> u16 {
     0x0009
 }
 
@@ -238,12 +238,10 @@ fn main() {
         None
     };
 
-    let mut config: SprxConfig = if let Some(path) = config_path {
+    let mut config: SprxConfig = config_path.map_or_else(SprxConfig::default, |path| {
         let content = fs::read_to_string(&path).unwrap_or_default();
         toml::from_str(&content).unwrap_or_default()
-    } else {
-        SprxConfig::default()
-    };
+    });
 
     if env::var_os("CARGO_FEATURE_SDK_IMPORTS").is_some()
         || env::var_os("CARGO_FEATURE_RSX").is_some()

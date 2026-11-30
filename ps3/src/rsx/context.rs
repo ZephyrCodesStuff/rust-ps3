@@ -42,7 +42,7 @@ impl core::fmt::Display for Error {
 impl core::error::Error for Error {}
 
 impl Error {
-    pub(crate) fn status(status: i32) -> Result<(), Self> {
+    pub(crate) const fn status(status: i32) -> Result<(), Self> {
         if status == 0 {
             Ok(())
         } else {
@@ -112,7 +112,7 @@ impl Method {
     }
 }
 
-fn validate_method_packet(
+const fn validate_method_packet(
     method: Method,
     incrementing: bool,
     payload_words: usize,
@@ -186,7 +186,7 @@ impl<'a> CommandRecorder<'a> {
     }
 
     /// Starts recording into the supplied storage.
-    pub fn new(buffer: &'a mut [u32]) -> Self {
+    pub const fn new(buffer: &'a mut [u32]) -> Self {
         Self { buffer, used: 0 }
     }
 
@@ -297,7 +297,7 @@ impl<'a> CommandRecorder<'a> {
 
 impl RecordedCommands<'_> {
     /// Returns exactly the initialized command words, excluding unused buffer space.
-    pub fn words(&self) -> &[u32] {
+    pub const fn words(&self) -> &[u32] {
         self.words
     }
 }
@@ -370,8 +370,8 @@ impl Context {
     /// the returned handle refers to that initialized default context.
     pub unsafe fn init(command_bytes: u32, io: &'static mut [u8]) -> Result<Self, Error> {
         let io_bytes = u32::try_from(io.len()).map_err(|_| Error::InvalidArgument)?;
-        if io.as_ptr() as usize % IO_ALIGN != 0
-            || io.len() % IO_ALIGN != 0
+        if !(io.as_ptr() as usize).is_multiple_of(IO_ALIGN)
+            || !io.len().is_multiple_of(IO_ALIGN)
             || command_bytes == 0
             || command_bytes % 4096 != 0
             || command_bytes > io_bytes
@@ -404,7 +404,7 @@ impl Context {
         })
     }
 
-    pub fn as_raw(&self) -> *mut ContextData {
+    pub const fn as_raw(&self) -> *mut ContextData {
         self.data.as_ptr()
     }
 
@@ -814,6 +814,7 @@ impl Context {
         Ok(())
     }
 
+    #[allow(clippy::needless_pass_by_ref_mut)]
     fn reserve(&mut self, words: usize) -> Result<u32, Error> {
         let words = u32::try_from(words).map_err(|_| Error::InvalidArgument)?;
         let bytes = words.checked_mul(4).ok_or(Error::InvalidArgument)?;
