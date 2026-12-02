@@ -575,8 +575,8 @@ fn read_meta_value(r: &mut impl Read, vtype: u32, keep_strings: bool) -> io::Res
                 match elem_type {
                     0 | 1 | 7 => skip_bytes(r, count)?,
                     2 | 3 => skip_bytes(r, count * 2)?,
-                    4 | 5 | 6 => skip_bytes(r, count * 4)?,
-                    10 | 11 | 12 => skip_bytes(r, count * 8)?,
+                    4..=6 => skip_bytes(r, count * 4)?,
+                    10..=12 => skip_bytes(r, count * 8)?,
                     8 => {
                         for _ in 0..count {
                             let len = read_u64_le(r)? as usize;

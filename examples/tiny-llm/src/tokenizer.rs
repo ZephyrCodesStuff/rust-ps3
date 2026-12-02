@@ -8,7 +8,7 @@ use std::io::{self, BufReader, Read};
 use std::path::Path;
 
 pub enum Tokenizer {
-    Gpt2Bpe(Gpt2Tokenizer),
+    Gpt2Bpe(Box<Gpt2Tokenizer>),
     Llama2Bin(Llama2Tokenizer),
 }
 

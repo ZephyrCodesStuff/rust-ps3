@@ -131,7 +131,7 @@ impl Transformer {
             .and_then(|v| v.as_usize())
             .unwrap_or(2);
         let vocab_size = tokens.len();
-        let tok = Tokenizer::Gpt2Bpe(Gpt2Tokenizer::from_gguf(tokens, merges, eos_id));
+        let tok = Tokenizer::Gpt2Bpe(Box::new(Gpt2Tokenizer::from_gguf(tokens, merges, eos_id)));
 
         let token_embedding = f.load_matrix("token_embd.weight")?;
         let mut layers = Vec::with_capacity(n_layers);
@@ -372,20 +372,19 @@ fn forward(t: &Transformer, s: &mut RunState, token: usize, pos: usize, pool: &M
             let att = &mut s.att[h * c.seq_len..h * c.seq_len + pos + 1];
             let kv_head = h / kv_mul;
 
-            for t_step in 0..=pos {
+            for (t_step, att_slot) in att.iter_mut().enumerate() {
                 let k_off = loff + t_step * kv_dim + kv_head * head_size;
                 let k_head = &s.key_cache[k_off..k_off + head_size];
-                att[t_step] = dot_f32(q_head, k_head) * inv_sqrt_hs;
+                *att_slot = dot_f32(q_head, k_head) * inv_sqrt_hs;
             }
 
             softmax(att);
 
             let xb_head = &mut s.xb[h * head_size..(h + 1) * head_size];
             xb_head.fill(0.0);
-            for t_step in 0..=pos {
+            for (t_step, &a) in att.iter().enumerate() {
                 let v_off = loff + t_step * kv_dim + kv_head * head_size;
                 let v_head = &s.value_cache[v_off..v_off + head_size];
-                let a = att[t_step];
                 for j in 0..head_size {
                     xb_head[j] += a * v_head[j];
                 }
