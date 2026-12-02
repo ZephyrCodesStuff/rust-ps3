@@ -20,12 +20,12 @@ $BUILD = "target/powerpc64-sony-ps3/debug"
 
 # 1. Build the moldier patcher tool (Host target).
 $HOST_TARGET = (rustc -vV | Select-String "host: " | ForEach-Object { $_.Line.Substring(6) }).Trim()
-cargo build --manifest-path moldier/Cargo.toml --target-dir target --target $HOST_TARGET
+cargo build --manifest-path tools/moldier/Cargo.toml --target-dir target --target $HOST_TARGET
 if ($LASTEXITCODE -ne 0) { throw "moldier build failed" }
 
 # 2. Auto-generate SPRX assembly stubs from declarative sprx.toml.
 $MOLDIER_BIN = "target/$HOST_TARGET/debug/moldier"
-& $MOLDIER_BIN gen-stubs --config ps3/sprx.toml --output ps3/src/sys/sprx.s
+& $MOLDIER_BIN gen-stubs --config crates/ps3/sprx.toml --output crates/ps3/src/sys/sprx.s
 if ($LASTEXITCODE -ne 0) { throw "SPRX stub generation failed" }
 
 # 3. Build & link the binary directly using mold via rustc!

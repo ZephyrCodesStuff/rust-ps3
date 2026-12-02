@@ -26,10 +26,10 @@ BIN_PATH="$BUILD_DIR/EBOOT.BIN"
 MOLDIER_BIN="target/$HOST_TARGET/debug/moldier"
 
 echo "===> 1. Building moldier (Host: $HOST_TARGET)..."
-cargo build --manifest-path moldier/Cargo.toml --target-dir target --target "$HOST_TARGET"
+cargo build --manifest-path tools/moldier/Cargo.toml --target-dir target --target "$HOST_TARGET"
 
-echo "===> 2. Generating SPRX assembly stubs from ps3/sprx.toml..."
-"$MOLDIER_BIN" gen-stubs --config ps3/sprx.toml --output ps3/src/sys/sprx.s
+echo "===> 2. Generating SPRX assembly stubs from crates/ps3/sprx.toml..."
+"$MOLDIER_BIN" gen-stubs --config crates/ps3/sprx.toml --output crates/ps3/src/sys/sprx.s
 
 echo "===> 3. Building & linking '$PACKAGE_NAME' with mold..."
 cargo +nightly build \

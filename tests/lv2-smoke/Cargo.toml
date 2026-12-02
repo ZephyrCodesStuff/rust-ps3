@@ -14,4 +14,4 @@ sdk-debug = ["sdk-imports", "ps3/sdk-debug"]
 sdk-crashdump = ["sdk-imports", "ps3/sdk-crashdump"]
 
 [dependencies]
-ps3 = { path = "../../ps3", default-features = false }
+ps3 = { path = "../../crates/ps3", default-features = false }

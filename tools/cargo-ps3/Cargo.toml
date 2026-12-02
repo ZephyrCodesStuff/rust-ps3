@@ -1,0 +1,11 @@
+[package]
+name = "cargo-ps3"
+version = "0.1.0"
+edition = "2024"
+description = "Cargo subcommand to build, patch (moldier), FSELF-pack (moldiest), and run PS3 binaries"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+moldier = { path = "../moldier" }
+moldiest = { path = "../moldiest" }
+serde_json = "1"

@@ -3,13 +3,11 @@
 //! Applies Sony LV2 kernel & PRX runtime fixes to standard PowerPC64 ELFv1 binaries
 //! produced by mold or other standard ELF linkers without requiring custom linker scripts.
 
-use clap::{Parser, Subcommand};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::path::Path;
 
 const ELF_MAGIC: &[u8; 4] = b"\x7fELF";
 const ELFCLASS64: u8 = 2;
@@ -797,7 +795,7 @@ impl ElfPatcher {
     }
 }
 
-fn patch_elf_file(input: &Path, output: Option<&Path>) -> Result<(), String> {
+pub fn patch_elf_file(input: &Path, output: Option<&Path>) -> Result<(), String> {
     let target_out = output.unwrap_or(input);
     println!("[moldier] Loading ELF: {}", input.display());
 
@@ -821,7 +819,7 @@ fn patch_elf_file(input: &Path, output: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
-fn handle_gen_stubs(config_path: &Path, output_path: &Path) -> Result<(), String> {
+pub fn handle_gen_stubs(config_path: &Path, output_path: &Path) -> Result<(), String> {
     println!(
         "[moldier] Generating SPRX assembly stubs from: {}",
         config_path.display()
@@ -861,61 +859,4 @@ fn handle_gen_stubs(config_path: &Path, output_path: &Path) -> Result<(), String
         output_path.display()
     );
     Ok(())
-}
-
-// -----------------------------------------------------------------------------
-// CLI Definition (Clap)
-// -----------------------------------------------------------------------------
-#[derive(Parser)]
-#[command(
-    name = "moldier",
-    author,
-    version,
-    about = "PlayStation 3 ELF Post-Linker and SPRX Tool for mold"
-)]
-struct Cli {
-    #[command(subcommand)]
-    command: Commands,
-}
-
-#[derive(Subcommand)]
-enum Commands {
-    /// Generate SPRX assembly stubs (.s) from a declarative sprx.toml configuration
-    GenStubs {
-        /// Path to input sprx.toml
-        #[arg(short, long, default_value = "sprx.toml")]
-        config: PathBuf,
-        /// Path to output assembly file
-        #[arg(short, long, default_value = "src/sprx.s")]
-        output: PathBuf,
-    },
-    /// Apply PS3 OPD, PHDR, and SPRX fixes to an ELF linked by mold
-    Patch {
-        /// Path to input ELF file
-        input: PathBuf,
-        /// Optional output path (defaults to overwriting input in-place)
-        #[arg(short, long)]
-        output: Option<PathBuf>,
-    },
-}
-
-fn main() -> ExitCode {
-    let cli = Cli::parse();
-
-    match &cli.command {
-        Commands::GenStubs { config, output } => {
-            if let Err(err) = handle_gen_stubs(config, output) {
-                eprintln!("[moldier] ERROR: {}", err);
-                return ExitCode::from(1);
-            }
-            ExitCode::SUCCESS
-        }
-        Commands::Patch { input, output } => {
-            if let Err(err) = patch_elf_file(input, output.as_deref()) {
-                eprintln!("[moldier] ERROR: {}", err);
-                return ExitCode::from(1);
-            }
-            ExitCode::SUCCESS
-        }
-    }
 }

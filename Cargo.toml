@@ -1,12 +1,12 @@
 [workspace]
 members = [
-    "ps3",
-    "ps3-sys",
-    "ps3-macros",
+    "crates/ps3",
+    "crates/ps3-sys",
+    "crates/ps3-macros",
     "examples/*",
     "tests/lv2-smoke",
 ]
-exclude = ["moldier"]
+exclude = ["tools"]
 resolver = "2"
 
 [profile.dev]

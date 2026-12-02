@@ -8,6 +8,6 @@ name = "EBOOT"
 path = "src/main.rs"
 
 [dependencies]
-ps3 = { path = "../../ps3" }
+ps3 = { path = "../../crates/ps3" }
 
 

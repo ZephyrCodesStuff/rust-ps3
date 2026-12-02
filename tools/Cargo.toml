@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "moldier",
+    "moldiest",
+    "cargo-ps3",
+]
+resolver = "2"
