@@ -47,7 +47,7 @@ impl GgmlType {
 
 /// Converts an IEEE 754 binary16 bit pattern to `f32`.
 #[inline]
-pub fn f16_to_f32(bits: u16) -> f32 {
+pub const fn f16_to_f32(bits: u16) -> f32 {
     let sign = ((bits & 0x8000) as u32) << 16;
     let exp = ((bits >> 10) & 0x1f) as u32;
     let mant = (bits & 0x03ff) as u32;
@@ -85,10 +85,10 @@ impl WeightMatrix {
     /// Copies row `row_idx` (length `dim`) as `f32` into `out` (used for token embeddings).
     pub fn copy_row_f32(&self, row_idx: usize, dim: usize, out: &mut [f32]) {
         match self {
-            WeightMatrix::F32(data) => {
+            Self::F32(data) => {
                 out.copy_from_slice(&data[row_idx * dim..(row_idx + 1) * dim]);
             }
-            WeightMatrix::Q8_0 { quants, scales } => {
+            Self::Q8_0 { quants, scales } => {
                 let bpr = dim / Q8_0_BLOCK_SIZE;
                 let base = row_idx * bpr;
                 for b in 0..bpr {
@@ -123,7 +123,7 @@ impl QuantScratch {
     #[inline]
     pub fn quantize(&mut self, x: &[f32]) -> usize {
         let n_blocks = x.len() / Q8_0_BLOCK_SIZE;
-        for (b, blk) in x.chunks_exact(Q8_0_BLOCK_SIZE).enumerate() {
+        for (b, blk) in x.as_chunks::<Q8_0_BLOCK_SIZE>().0.iter().enumerate() {
             let mut amax = 0.0_f32;
             for &v in blk {
                 let a = v.abs();
@@ -152,14 +152,14 @@ pub fn dot_f32(w_row: &[f32], x: &[f32]) -> f32 {
     let chunks = x.len() / 4;
     for i in 0..chunks {
         let base = i * 4;
-        s0 += w_row[base] * x[base];
-        s1 += w_row[base + 1] * x[base + 1];
-        s2 += w_row[base + 2] * x[base + 2];
-        s3 += w_row[base + 3] * x[base + 3];
+        s0 = w_row[base].mul_add(x[base], s0);
+        s1 = w_row[base + 1].mul_add(x[base + 1], s1);
+        s2 = w_row[base + 2].mul_add(x[base + 2], s2);
+        s3 = w_row[base + 3].mul_add(x[base + 3], s3);
     }
     let mut sum = (s0 + s1) + (s2 + s3);
     for i in (chunks * 4)..x.len() {
-        sum += w_row[i] * x[i];
+        sum = w_row[i].mul_add(x[i], sum);
     }
     sum
 }
@@ -215,7 +215,7 @@ fn dot_block32_i8(w: &Block32, x: &Block32) -> i32 {
 
 #[cfg(not(all(target_arch = "powerpc64", target_feature = "altivec")))]
 #[inline]
-fn dot_block32_i8(w: &Block32, x: &Block32) -> i32 {
+const fn dot_block32_i8(w: &Block32, x: &Block32) -> i32 {
     let wq = &w.0;
     let xq = &x.0;
     let mut acc0: i32 = 0;
@@ -234,7 +234,7 @@ fn dot_block32_i8(w: &Block32, x: &Block32) -> i32 {
 }
 
 #[inline]
-fn prefetch_block(ptr: *const Block32) {
+const fn prefetch_block(ptr: *const Block32) {
     #[cfg(target_arch = "powerpc64")]
     unsafe {
         core::arch::asm!(
@@ -248,7 +248,7 @@ fn prefetch_block(ptr: *const Block32) {
 }
 
 #[inline]
-pub(crate) fn dot_q8_row(w_q: &[Block32], w_s: &[f32], x_q: &[Block32], x_s: &[f32]) -> f32 {
+pub fn dot_q8_row(w_q: &[Block32], w_s: &[f32], x_q: &[Block32], x_s: &[f32]) -> f32 {
     let n_blocks = x_s.len();
     let mut sum = 0.0_f32;
     for b in 0..n_blocks {
@@ -257,7 +257,7 @@ pub(crate) fn dot_q8_row(w_q: &[Block32], w_s: &[f32], x_q: &[Block32], x_s: &[f
             prefetch_block(w_q.as_ptr().wrapping_add(b + 8));
         }
         let acc = dot_block32_i8(&w_q[b], &x_q[b]);
-        sum += (acc as f32) * (w_s[b] * x_s[b]);
+        sum = (acc as f32).mul_add(w_s[b] * x_s[b], sum);
     }
     sum
 }
@@ -509,16 +509,16 @@ pub enum MetadataValue {
 impl MetadataValue {
     pub fn as_usize(&self) -> Option<usize> {
         match *self {
-            MetadataValue::U32(v) => Some(v as usize),
-            MetadataValue::I32(v) if v >= 0 => Some(v as usize),
-            MetadataValue::U64(v) => usize::try_from(v).ok(),
+            Self::U32(v) => Some(v as usize),
+            Self::I32(v) if v >= 0 => Some(v as usize),
+            Self::U64(v) => usize::try_from(v).ok(),
             _ => None,
         }
     }
 
-    pub fn as_f32(&self) -> Option<f32> {
+    pub const fn as_f32(&self) -> Option<f32> {
         match *self {
-            MetadataValue::F32(v) => Some(v),
+            Self::F32(v) => Some(v),
             _ => None,
         }
     }
@@ -716,7 +716,7 @@ impl GgufFile {
                 let mut raw = vec![0u8; n * 4];
                 self.reader.read_exact(&mut raw)?;
                 let mut out = Vec::with_capacity(n);
-                for c in raw.chunks_exact(4) {
+                for c in raw.as_chunks::<4>().0 {
                     out.push(f32::from_le_bytes([c[0], c[1], c[2], c[3]]));
                 }
                 Ok(out)
@@ -725,7 +725,7 @@ impl GgufFile {
                 let mut raw = vec![0u8; n * 2];
                 self.reader.read_exact(&mut raw)?;
                 let mut out = Vec::with_capacity(n);
-                for c in raw.chunks_exact(2) {
+                for c in raw.as_chunks::<2>().0 {
                     out.push(f16_to_f32(u16::from_le_bytes([c[0], c[1]])));
                 }
                 Ok(out)

@@ -15,33 +15,33 @@ pub enum Tokenizer {
 impl Tokenizer {
     pub fn encode(&self, text: &str, bos: bool) -> Vec<usize> {
         match self {
-            Tokenizer::Gpt2Bpe(t) => t.encode(text),
-            Tokenizer::Llama2Bin(t) => t.encode(text, bos),
+            Self::Gpt2Bpe(t) => t.encode(text),
+            Self::Llama2Bin(t) => t.encode(text, bos),
         }
     }
 
     pub fn decode(&self, prev_token: usize, token: usize) -> String {
         match self {
-            Tokenizer::Gpt2Bpe(t) => t.decode(token),
-            Tokenizer::Llama2Bin(t) => t.decode(prev_token, token),
+            Self::Gpt2Bpe(t) => t.decode(token),
+            Self::Llama2Bin(t) => t.decode(prev_token, token),
         }
     }
 
     pub fn eos_token(&self) -> usize {
         match self {
-            Tokenizer::Gpt2Bpe(t) => t.eos_id,
-            Tokenizer::Llama2Bin(_) => 1,
+            Self::Gpt2Bpe(t) => t.eos_id,
+            Self::Llama2Bin(_) => 1,
         }
     }
 
-    pub fn is_chatml(&self) -> bool {
-        matches!(self, Tokenizer::Gpt2Bpe(_))
+    pub const fn is_chatml(&self) -> bool {
+        matches!(self, Self::Gpt2Bpe(_))
     }
 
     pub fn format_chatml(&self, user_prompt: &str) -> Vec<usize> {
         match self {
-            Tokenizer::Gpt2Bpe(t) => t.encode_chatml(user_prompt),
-            Tokenizer::Llama2Bin(t) => t.encode(user_prompt, true),
+            Self::Gpt2Bpe(t) => t.encode_chatml(user_prompt),
+            Self::Llama2Bin(t) => t.encode(user_prompt, true),
         }
     }
 }

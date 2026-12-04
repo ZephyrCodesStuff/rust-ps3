@@ -182,7 +182,7 @@ impl Transformer {
             let mut raw = vec![0u8; count * 4];
             r.read_exact(&mut raw)?;
             let mut out = Vec::with_capacity(count);
-            for c in raw.chunks_exact(4) {
+            for c in raw.as_chunks::<4>().0 {
                 out.push(f32::from_le_bytes([c[0], c[1], c[2], c[3]]));
             }
             Ok(out)
@@ -318,7 +318,7 @@ impl RunState {
 fn rmsnorm(o: &mut [f32], x: &[f32], weight: &[f32], eps: f32) {
     let mut ss = 0.0_f32;
     for &v in x {
-        ss += v * v;
+        ss = f32::mul_add(v, v, ss);
     }
     ss /= x.len() as f32;
     ss += eps;
@@ -379,14 +379,14 @@ fn forward(t: &Transformer, s: &mut RunState, token: usize, pos: usize, pool: &M
 
             let q0 = s.q[i];
             let q1 = s.q[i + 1];
-            s.q[i] = q0 * fcr - q1 * fci;
-            s.q[i + 1] = q0 * fci + q1 * fcr;
+            s.q[i] = q1.mul_add(-fci, q0 * fcr);
+            s.q[i + 1] = q1.mul_add(fcr, q0 * fci);
 
             if i < kv_dim {
                 let k0 = k_slice[i];
                 let k1 = k_slice[i + 1];
-                k_slice[i] = k0 * fcr - k1 * fci;
-                k_slice[i + 1] = k0 * fci + k1 * fcr;
+                k_slice[i] = k1.mul_add(-fci, k0 * fcr);
+                k_slice[i + 1] = k1.mul_add(fcr, k0 * fci);
             }
             i += 2;
         }
@@ -412,7 +412,7 @@ fn forward(t: &Transformer, s: &mut RunState, token: usize, pos: usize, pool: &M
                 let v_off = loff + t_step * kv_dim + kv_head * head_size;
                 let v_head = &s.value_cache[v_off..v_off + head_size];
                 for j in 0..head_size {
-                    xb_head[j] += a * v_head[j];
+                    xb_head[j] = f32::mul_add(a, v_head[j], xb_head[j]);
                 }
             }
         }
@@ -450,7 +450,7 @@ fn forward(t: &Transformer, s: &mut RunState, token: usize, pos: usize, pool: &M
 struct Rng(u64);
 
 impl Rng {
-    fn new(seed: u64) -> Self {
+    const fn new(seed: u64) -> Self {
         Self(if seed == 0 { 0x9e37_79b9_7f4a_7c15 } else { seed })
     }
     fn next_f32(&mut self) -> f32 {
