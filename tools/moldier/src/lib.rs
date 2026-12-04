@@ -491,11 +491,26 @@ impl ElfPatcher {
                     };
                     ph_bytes[4..8].copy_from_slice(&new_flags.to_be_bytes());
 
+                    let p_offset = u64::from_be_bytes(ph_bytes[8..16].try_into().unwrap());
                     let p_vaddr = u64::from_be_bytes(ph_bytes[16..24].try_into().unwrap());
                     let p_filesz = u64::from_be_bytes(ph_bytes[32..40].try_into().unwrap());
+                    let mut p_align = u64::from_be_bytes(ph_bytes[48..56].try_into().unwrap());
+                    // PS3 LV2 `appldr` rejects `PT_LOAD` segments whose `p_align` exceeds 64 KiB
+                    // or violates `p_vaddr % p_align == p_offset % p_align` (e.g. 1 MiB-aligned
+                    // `IoBuffer` in `.bss` causes mold to emit `p_align = 0x100000` on a 64 KiB-
+                    // aligned segment, triggering `0x80010017 EAUTHFAIL`).
+                    if p_align > 0x10000 || (p_align > 1 && (p_vaddr % p_align) != (p_offset % p_align)) {
+                        let clamped = 0x10000u64;
+                        ph_bytes[48..56].copy_from_slice(&clamped.to_be_bytes());
+                        println!(
+                            "  -> Clamped PT_LOAD p_align 0x{:X} -> 0x{:X} (vaddr 0x{:X}, off 0x{:X})",
+                            p_align, clamped, p_vaddr, p_offset
+                        );
+                        p_align = clamped;
+                    }
                     println!(
-                        "  -> Kept PT_LOAD segment (vaddr 0x{:X}, size 0x{:X}, flags 0x{:08X})",
-                        p_vaddr, p_filesz, new_flags
+                        "  -> Kept PT_LOAD segment (vaddr 0x{:X}, size 0x{:X}, flags 0x{:08X}, align 0x{:X})",
+                        p_vaddr, p_filesz, new_flags, p_align
                     );
                     valid_phdrs.push(ph_bytes);
                 } else {

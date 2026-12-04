@@ -3,6 +3,7 @@ members = [
     "crates/ps3",
     "crates/ps3-sys",
     "crates/ps3-macros",
+    "crates/ps3-rsx-asm",
     "crates/ps3-spu-asm",
     "examples/*",
     "tests/lv2-smoke",

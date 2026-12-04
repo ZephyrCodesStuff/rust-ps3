@@ -1,0 +1,8 @@
+[package]
+name = "ps3-rsx-asm"
+version = "0.1.0"
+edition = "2021"
+description = "NV40/RSX Vertex and Fragment shader microcode assembler for the PlayStation 3 Rust SDK. Part of the `rust-ps3` project."
+license = "MIT OR Apache-2.0"
+
+[dependencies]

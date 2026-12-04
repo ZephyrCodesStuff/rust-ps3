@@ -411,6 +411,73 @@ impl Context {
         words[count + 1] = config.control | (u32::from(config.registers.max(2)) << 24);
         unsafe { self.write_words(&[&words[..count + 2]]) }
     }
+
+    /// Loads a [`CompiledVp`] (produced by [`rsx_vp!`](crate::rsx::rsx_vp)) into
+    /// the RSX vertex program slot `slot` and configures its input/output masks
+    /// and register budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidArgument`] if `slot` or instruction count exceeds
+    /// the 512-slot RSX vertex program memory.
+    pub fn load_compiled_vertex_program<const N: usize>(
+        &mut self,
+        slot: u16,
+        vp: &ps3_rsx_asm::CompiledVp<N>,
+    ) -> Result<(), Error> {
+        let cfg = cgb::VertexConfiguration {
+            instruction_slot: slot,
+            instruction_count: vp.instruction_count,
+            attribute_input_mask: vp.attribute_input_mask,
+            registers: vp.registers,
+            reserved: 0,
+        };
+        let bytes = unsafe {
+            core::slice::from_raw_parts(vp.words.as_ptr().cast::<u8>(), core::mem::size_of_val(&vp.words))
+        };
+        unsafe {
+            self.load_cgb_vertex_configuration(&cfg, bytes)?;
+        }
+        self.set_vertex_attribute_output_mask(vp.attribute_output_mask)
+    }
+
+    /// Uploads a [`CompiledFp`] (produced by [`rsx_fp!`](crate::rsx::rsx_fp)) into
+    /// `buffer` (in VRAM or mapped main memory) and binds its hardware configuration
+    /// on `self`.
+    ///
+    /// # Safety
+    ///
+    /// `buffer` must remain live and unmodified for as long as the RSX may execute
+    /// draws using this fragment program.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] if `buffer` is too small or command submission fails.
+    pub unsafe fn load_compiled_fragment_program<const N: usize>(
+        &mut self,
+        buffer: &mut super::Buffer,
+        fp: &ps3_rsx_asm::CompiledFp<N>,
+    ) -> Result<(), Error> {
+        let bytes = unsafe {
+            core::slice::from_raw_parts(fp.words.as_ptr().cast::<u8>(), core::mem::size_of_val(&fp.words))
+        };
+        unsafe {
+            buffer.write(0, bytes)?;
+        }
+        let cfg = cgb::FragmentConfiguration {
+            offset: buffer.offset(),
+            attribute_input_mask: fp.attribute_input_mask,
+            texcoords: fp.texcoords,
+            texcoords_2d: fp.texcoords_2d,
+            texcoords_centroid: fp.texcoords_centroid,
+            reserved0: 0,
+            control: fp.control,
+            registers: fp.registers,
+            reserved1: 0,
+            reserved2: 0,
+        };
+        unsafe { self.emit_fragment_config(&cfg, buffer.location(), false) }
+    }
 }
 
 fn fragment_address(location: Location, offset: u32) -> Result<u32, Error> {

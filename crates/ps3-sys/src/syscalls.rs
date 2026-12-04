@@ -114,6 +114,7 @@ mod mmapper;
 pub mod net;
 pub mod portable;
 pub mod raw;
+pub mod usbd;
 
 #[cfg(any(feature = "sdk-270", feature = "sdk-370"))]
 pub use compat::sys_prx_get_ppu_guid;

@@ -1,6 +1,6 @@
 [package]
 name = "ps3"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 description = "High-level SDK & hardware abstractions for the Sony PlayStation 3 (Cell Broadband Engine). Part of the `rust-ps3` project."
 license = "MIT OR Apache-2.0"
@@ -18,12 +18,15 @@ sdk-192 = ["ps3-sys/sdk-192"]
 sdk-imports = []
 sdk-debug = ["sdk-imports"]
 sdk-crashdump = ["sdk-imports"]
-rsx = []
+spu = ["dep:ps3-spu-asm", "ps3-macros/spu-asm"]
+rsx = ["dep:ps3-rsx-asm", "ps3-macros/rsx-asm"]
+rsx-wgsl = ["rsx", "ps3-macros/rsx-wgsl"]
 
 [dependencies]
-ps3-macros = { version = "0.1.0", path = "../ps3-macros" }
-ps3-spu-asm = { version = "0.1.0", path = "../ps3-spu-asm" }
-ps3-sys = { version = "0.1.1", path = "../ps3-sys", default-features = false }
+ps3-macros = { version = "0.2.0", path = "../ps3-macros", default-features = false }
+ps3-rsx-asm = { version = "0.1.0", path = "../ps3-rsx-asm", optional = true }
+ps3-spu-asm = { version = "0.1.0", path = "../ps3-spu-asm", optional = true }
+ps3-sys = { version = "0.1.2", path = "../ps3-sys", default-features = false }
 
 talc = { version = "5.1", default-features = false, features = ["counters"] }
 lock_api = { version = "0.4", default-features = false }

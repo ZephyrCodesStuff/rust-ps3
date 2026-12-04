@@ -1,66 +1,37 @@
 #![no_std]
 #![no_main]
 
-use core::ptr::addr_of_mut;
 #[cfg(feature = "verify-framebuffer")]
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use ps3::println;
 use ps3::rsx::{
-    video, Buffer, ClearMask, Compare, Context, Error, FlipMode, IoBuffer, LabelStage, Location,
-    MagFilter, Method, MinFilter, Primitive, Rect, Sampler, ScaleTarget, Swapchain, Texture,
-    TransferMemory, TransferScale, TransferSurface, VertexAttribute, VertexType, Viewport,
-    WrapMode,
+    rsx_fp, rsx_vp, video, wgsl_fp, wgsl_vp, Buffer, ClearMask, Compare, CompiledFp, CompiledVp,
+    Context, Error, FlipMode, LabelStage, Location, MagFilter, Method, MinFilter, Primitive, Rect,
+    Sampler, ScaleTarget, Swapchain, Texture, TransferMemory, TransferScale, TransferSurface,
+    VertexAttribute, VertexType, Viewport, WrapMode,
 };
 #[cfg(feature = "verify-framebuffer")]
 use ps3::rsx::{
     CullFace, Event, EventCallback, FaceWinding, ImageCopyTarget, ImagePixelSize, StencilAction,
     TransferDataFormat,
 };
-use ps3::sys::sys_timer_usleep;
+use ps3::sys::{sys_memory_allocate, sys_timer_usleep, SYS_MEMORY_PAGE_SIZE_1M};
 
 const MIB: usize = 1024 * 1024;
 const IO_SIZE: usize = MIB;
 const COLOR: u32 = 0xff35_78c8;
 const TEXEL: u32 = 0xff00_dc00;
 const TEX_PITCH: u32 = 64;
-const VERTEX_SHADER: [u32; 20] = [
-    0x401f_9c6c,
-    0x01d0_300d,
-    0x8106_c0c3,
-    0x6040_3f80,
-    0x401f_9c6c,
-    0x01d0_200d,
-    0x8106_c0c3,
-    0x6040_5f80,
-    0x401f_9c6c,
-    0x01d0_100d,
-    0x8106_c0c3,
-    0x6040_9f80,
-    0x401f_9c6c,
-    0x01d0_000d,
-    0x8106_c0c3,
-    0x6041_1f80,
-    0x401f_9c6c,
-    0x0040_030d,
-    0x8106_c083,
-    0x6041_ff85,
-];
-// Exact one-instruction pair from the SDK 4.75 ImageProcessing/demosaic
-// standalone shaders. The VP passes input slots 0 and 8 to position and
-// TEXCOORD0; the FP samples texture0 at TEXCOORD0 and writes color0.
-const TEXTURE_VERTEX_SHADER: [u32; 8] = [
-    0x401f_9c6c,
-    0x0040_000d,
-    0x8106_c083,
-    0x6041_ff80,
-    0x401f_9c6c,
-    0x0040_0808,
-    0x0106_c083,
-    0x6041_9f9d,
-];
-const TEXTURE_FRAGMENT_SHADER: [u32; 4] = [0x9e01_1700, 0xc801_1c9d, 0xc800_0001, 0xc800_3fe1];
-const COLOR_FRAGMENT_SHADER: [u32; 4] = [0x3e01_0100, 0xc801_1c9d, 0xc800_0001, 0xc800_3fe1];
+// Layer 1 (RSX microcode macros): textured quad/triangle pass.
+// Matches the SDK 4.75 ImageProcessing/demosaic standalone shaders bit-for-bit.
+const TEXTURE_VERTEX_SHADER: CompiledVp<8> = rsx_vp! {
+    mov o_pos, v0;
+    mov o_tex0.xy, v8.xyxx;
+};
+const TEXTURE_FRAGMENT_SHADER: CompiledFp<4> = rsx_fp! {
+    tex r0, v_tex0, tex0;
+};
 const TRIANGLE: [f32; 21] = [
     0.0, 0.65, 0.0, 1.0, 0.5, 0.5, 0.0, -0.6, -0.5, 0.0, 1.0, 0.0, 1.0, 0.0, 0.6, -0.5, 0.0, 1.0,
     1.0, 1.0, 0.0,
@@ -69,8 +40,6 @@ const COLOR_TRIANGLE: [f32; 21] = [
     0.0, 0.65, 0.0, 1.0, 1.0, 0.1, 0.1, -0.6, -0.5, 0.0, 1.0, 0.1, 1.0, 0.1, 0.6, -0.5, 0.0, 1.0,
     0.1, 0.2, 1.0,
 ];
-static mut IO: IoBuffer<IO_SIZE> = IoBuffer([0; IO_SIZE]);
-static mut TEXTURE_UPLOAD: IoBuffer<IO_SIZE> = IoBuffer([0; IO_SIZE]);
 #[cfg(feature = "verify-framebuffer")]
 static USER_EVENT: AtomicU32 = AtomicU32::new(0);
 
@@ -208,7 +177,11 @@ fn main() {
 }
 
 fn run() -> Result<(), Error> {
-    let mut context = unsafe { Context::init(64 * 1024, &mut (*addr_of_mut!(IO)).0)? };
+    let io_ptr = unsafe { sys_memory_allocate(IO_SIZE, SYS_MEMORY_PAGE_SIZE_1M) }
+        .map_err(Error::Firmware)?;
+    let io_slice: &'static mut [u8] =
+        unsafe { core::slice::from_raw_parts_mut(io_ptr, IO_SIZE) };
+    let mut context = unsafe { Context::init(64 * 1024, io_slice)? };
     #[cfg(feature = "verify-framebuffer")]
     unsafe {
         // Fill the first command segment and trigger the firmware refill.
@@ -255,14 +228,15 @@ fn run() -> Result<(), Error> {
     let scaled = vram.allocate(TEX_PITCH * 8, 128)?;
     let mut vertices = vram.allocate(core::mem::size_of_val(&TRIANGLE) as u32, 16)?;
     let mut fragment_code =
-        vram.allocate(core::mem::size_of_val(&TEXTURE_FRAGMENT_SHADER) as u32, 64)?;
+        vram.allocate(core::mem::size_of_val(&TEXTURE_FRAGMENT_SHADER.words) as u32, 64)?;
     #[cfg(feature = "verify-framebuffer")]
     let mut swizzled = vram.allocate(8 * 8 * 4, 128)?;
     if context.address_to_offset(back.storage().address())? != first_offset {
         return Err(Error::InvalidContext);
     }
-    let mut upload =
-        unsafe { context.map_main(addr_of_mut!(TEXTURE_UPLOAD).cast(), IO_SIZE as u32)? };
+    let upload_ptr = unsafe { sys_memory_allocate(IO_SIZE, SYS_MEMORY_PAGE_SIZE_1M) }
+        .map_err(Error::Firmware)?;
+    let mut upload = unsafe { context.map_main(upload_ptr.cast(), IO_SIZE as u32)? };
     #[cfg(feature = "verify-framebuffer")]
     verify_formatted_copies(&mut context, &mut vram, &mut upload)?;
     #[cfg(feature = "verify-framebuffer")]
@@ -366,29 +340,8 @@ fn run() -> Result<(), Error> {
         }
 
         vertices.write(0, bytes_of(&TRIANGLE))?;
-        fragment_code.write(0, bytes_of(&TEXTURE_FRAGMENT_SHADER))?;
-        let vertex_config = ps3::rsx::shader::cgb::VertexConfiguration {
-            instruction_slot: 0,
-            instruction_count: 2,
-            // The paired SDK VP consumes position at 0 and TEXCOORD0 at 8.
-            attribute_input_mask: 0x0101,
-            registers: 1,
-            reserved: 0,
-        };
-        context.load_cgb_vertex_configuration(&vertex_config, bytes_of(&TEXTURE_VERTEX_SHADER))?;
-        // The SDK VP's declared output mask maps its TEXCOORD0 varying.
-        context.write_method(Method::new(0x1ff4).unwrap(), true, &[0x4000])?;
-        let fragment_config = ps3::rsx::shader::cgb::FragmentConfiguration {
-            offset: fragment_code.offset(),
-            attribute_input_mask: 0x4000,
-            texcoords: 0x01,
-            texcoords_2d: 0x01,
-            // Cg fragment flags at config bytes 19..22 map to 0x440.
-            control: 0x440,
-            registers: 2,
-            ..Default::default()
-        };
-        context.load_cgb_fragment_program(&fragment_config, Location::Local)?;
+        context.load_compiled_vertex_program(0, &TEXTURE_VERTEX_SHADER)?;
+        context.load_compiled_fragment_program(&mut fragment_code, &TEXTURE_FRAGMENT_SHADER)?;
         let sampler = Sampler {
             wrap: [WrapMode::ClampToEdge; 3],
             min_filter: MinFilter::Nearest,
@@ -644,6 +597,7 @@ fn run() -> Result<(), Error> {
     }
     draw_done.wait(0x0123_4567, 30_000)?;
     display.wait(&context, 30_000)?;
+    sys_timer_usleep(500_000);
     #[cfg(feature = "verify-framebuffer")]
     unsafe {
         let front = display.front_buffer().ok_or(Error::InvalidContext)?;
@@ -675,16 +629,40 @@ fn run() -> Result<(), Error> {
     let next_offset = next.storage().offset();
     assert_ne!(next_offset, first_offset);
     unsafe {
+        // Layer 2 (WGSL -> Naga -> RSX): MVP + vertex-color rainbow triangle pass.
+        let wgsl_vp = wgsl_vp!(
+            const_base = 256,
+            r#"
+            @group(0) @binding(0)
+            var<uniform> mvp: mat4x4<f32>;
+
+            struct VsOut {
+                @builtin(position) pos: vec4<f32>,
+                @location(0) color: vec4<f32>,
+            };
+
+            @vertex
+            fn vs_main(
+                @location(0) pos: vec4<f32>,
+                @location(3) color: vec3<f32>,
+            ) -> VsOut {
+                var out: VsOut;
+                out.pos = mvp * pos;
+                out.color = vec4<f32>(color, 1.0);
+                return out;
+            }
+            "#
+        );
+        let wgsl_fp = wgsl_fp!(
+            r#"
+            @fragment
+            fn fs_main(@location(0) color: vec4<f32>) -> @location(0) vec4<f32> {
+                return color;
+            }
+            "#
+        );
         vertices.write(0, bytes_of(&COLOR_TRIANGLE))?;
-        fragment_code.write(0, bytes_of(&COLOR_FRAGMENT_SHADER))?;
-        let vertex_config = ps3::rsx::shader::cgb::VertexConfiguration {
-            instruction_slot: 0,
-            instruction_count: 5,
-            attribute_input_mask: 0x0009,
-            registers: 1,
-            reserved: 0,
-        };
-        context.load_cgb_vertex_configuration(&vertex_config, bytes_of(&VERTEX_SHADER))?;
+        context.load_compiled_vertex_program(0, &wgsl_vp)?;
         context.write_method(
             Method::new(0x1efc).unwrap(),
             true,
@@ -708,16 +686,7 @@ fn run() -> Result<(), Error> {
                 1.0f32.to_bits(),
             ],
         )?;
-        context.write_method(Method::new(0x1ff4).unwrap(), true, &[0x21])?;
-        let fragment_config = ps3::rsx::shader::cgb::FragmentConfiguration {
-            offset: fragment_code.offset(),
-            attribute_input_mask: 0x25,
-            texcoords_2d: 0xffff,
-            control: 0x440,
-            registers: 2,
-            ..Default::default()
-        };
-        context.load_cgb_fragment_program(&fragment_config, Location::Local)?;
+        context.load_compiled_fragment_program(&mut fragment_code, &wgsl_fp)?;
         context.set_vertex_attribute(VertexAttribute {
             slot: 0,
             components: 4,
@@ -749,6 +718,7 @@ fn run() -> Result<(), Error> {
         display.present(&mut context)?;
     }
     display.wait(&context, 30_000)?;
+    sys_timer_usleep(500_000);
     assert_eq!(
         display
             .front_buffer()

@@ -9,7 +9,7 @@ name = "EBOOT"
 path = "src/main.rs"
 
 [dependencies]
-ps3 = { path = "../../crates/ps3", default-features = false, features = ["rsx"] }
+ps3 = { path = "../../crates/ps3", default-features = false, features = ["rsx-wgsl"] }
 
 [features]
 default = ["sdk-370"]

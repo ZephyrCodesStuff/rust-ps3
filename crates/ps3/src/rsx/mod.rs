@@ -37,6 +37,13 @@ pub use pipeline::{
     FaceWinding, FogMode, LogicOp, PointSpriteR, PolygonMode, ShadeModel, StencilAction,
     StencilFace,
 };
+pub use ps3_macros::{rsx_fp, rsx_vp};
+#[cfg(feature = "rsx-wgsl")]
+pub use ps3_macros::{wgsl_fp, wgsl_vp};
+pub use ps3_rsx_asm::{
+    CompiledFp, CompiledVp, FpAsm, FpOp, FpReg, FpSrc, Swizzle, VpAsm, VpDst, VpScaOp, VpSrc,
+    VpVecOp, WriteMask,
+};
 pub use sync::{Label, LabelStage, ReportKind, ReportSlot};
 pub use texture::{
     AnisotropicSpacing, AnisotropicSpread, BorderSource, MagFilter, MinFilter, Sampler,

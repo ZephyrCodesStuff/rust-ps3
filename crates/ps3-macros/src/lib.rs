@@ -2,6 +2,11 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, ItemFn};
 
+#[cfg(feature = "rsx-asm")]
+mod rsx_asm;
+#[cfg(feature = "rsx-wgsl")]
+mod rsx_naga;
+#[cfg(feature = "spu-asm")]
 mod spu_asm;
 
 /// Defines the entry point for a PlayStation 3 application.
@@ -13,7 +18,7 @@ mod spu_asm;
 ///
 /// # Example
 ///
-/// ```rust
+/// ```rust,ignore
 /// #![no_std]
 /// #![no_main]
 ///
@@ -81,6 +86,7 @@ pub fn main(_args: TokenStream, input: TokenStream) -> TokenStream {
 ///
 /// let spu_bytes = asm.finish();
 /// ```
+#[cfg(feature = "spu-asm")]
 #[proc_macro]
 pub fn spu_asm(input: TokenStream) -> TokenStream {
     spu_asm::expand(input)
@@ -110,7 +116,36 @@ pub fn spu_asm(input: TokenStream) -> TokenStream {
 ///         align_16;
 /// };
 /// ```
+#[cfg(feature = "spu-asm")]
 #[proc_macro]
 pub fn spu_program(input: TokenStream) -> TokenStream {
     spu_asm::expand_const(input)
+}
+
+/// Assembles an RSX Vertex Program at compile time into a [`CompiledVp`](ps3_rsx_asm::CompiledVp).
+#[cfg(feature = "rsx-asm")]
+#[proc_macro]
+pub fn rsx_vp(input: TokenStream) -> TokenStream {
+    rsx_asm::expand_vp(input)
+}
+
+/// Assembles an RSX Fragment Program at compile time into a [`CompiledFp`](ps3_rsx_asm::CompiledFp).
+#[cfg(feature = "rsx-asm")]
+#[proc_macro]
+pub fn rsx_fp(input: TokenStream) -> TokenStream {
+    rsx_asm::expand_fp(input)
+}
+
+/// Compiles a WGSL vertex shader at compile time into an RSX [`CompiledVp`](ps3_rsx_asm::CompiledVp).
+#[cfg(feature = "rsx-wgsl")]
+#[proc_macro]
+pub fn wgsl_vp(input: TokenStream) -> TokenStream {
+    rsx_naga::expand_vp(input)
+}
+
+/// Compiles a WGSL fragment shader at compile time into an RSX [`CompiledFp`](ps3_rsx_asm::CompiledFp).
+#[cfg(feature = "rsx-wgsl")]
+#[proc_macro]
+pub fn wgsl_fp(input: TokenStream) -> TokenStream {
+    rsx_naga::expand_fp(input)
 }

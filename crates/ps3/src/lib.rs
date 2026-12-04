@@ -14,6 +14,7 @@ pub mod net;
 pub mod panic;
 #[cfg(feature = "rsx")]
 pub mod rsx;
+#[cfg(feature = "spu")]
 pub mod spu;
 pub mod sys;
 

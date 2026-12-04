@@ -1,3 +1,5 @@
+#![cfg(feature = "spu-asm")]
+
 use ps3_macros::{spu_asm, spu_program};
 use ps3_spu_asm::{channels::*, regs::*, SpuAsm};
 
