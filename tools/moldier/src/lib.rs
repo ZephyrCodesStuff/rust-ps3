@@ -173,7 +173,7 @@ pub fn generate_sprx_assembly(config: &SprxConfig) -> String {
     );
     for (lib_name, lib) in &config.libraries {
         out.push_str(&format!(
-            ".section \".data.sceFStub.{}\",\"aw\"\n.align 2\n",
+            ".section \".data.sceFStub.{}\",\"awR\"\n.align 2\n",
             lib_name
         ));
         out.push_str(&format!(

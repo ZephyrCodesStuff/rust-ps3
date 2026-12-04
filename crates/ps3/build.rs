@@ -129,7 +129,7 @@ fn generate_sprx_assembly(config: &SprxConfig) -> String {
     // 3. 32-bit Stub Slots (.data.sceFStub.<lib>)
     for (lib_name, lib) in &config.libraries {
         out.push_str(&format!(
-            ".section \".data.sceFStub.{}\",\"aw\"\n.align 2\n",
+            ".section \".data.sceFStub.{}\",\"awR\"\n.align 2\n",
             lib_name
         ));
         out.push_str(&format!(
@@ -159,9 +159,9 @@ fn generate_sprx_assembly(config: &SprxConfig) -> String {
         out.push_str(&format!("    .short 0x{:04x}\n", lib.module_id));
         out.push_str(&format!("    .short {}\n", lib.functions.len()));
         out.push_str("    .int 0, 0\n");
-        out.push_str(&format!(
-            "    .long {lib_name}_name, {lib_name}_fnid_table, {lib_name}_fstub_table\n"
-        ));
+        out.push_str("    .int 0            # name (patched by moldier)\n");
+        out.push_str("    .int 0            # fnid (patched by moldier)\n");
+        out.push_str("    .int 0            # fstub (patched by moldier)\n");
         out.push_str("    .int 0, 0, 0, 0\n\n");
     }
 

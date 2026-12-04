@@ -22,6 +22,7 @@ rsx = []
 
 [dependencies]
 ps3-macros = { version = "0.1.0", path = "../ps3-macros" }
+ps3-spu-asm = { version = "0.1.0", path = "../ps3-spu-asm" }
 ps3-sys = { version = "0.1.1", path = "../ps3-sys", default-features = false }
 
 talc = { version = "5.1", default-features = false, features = ["counters"] }

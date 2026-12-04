@@ -114,7 +114,8 @@ impl QuantScratch {
     pub fn new(max_len: usize) -> Self {
         let blocks = max_len.div_ceil(Q8_0_BLOCK_SIZE);
         Self {
-            scales: vec![0.0; blocks],
+            // Extra 4 floats of padding so 16-byte-aligned SPU MFC DMA reads stay in-bounds.
+            scales: vec![0.0; blocks + 4],
             quants: vec![Block32([0; Q8_0_BLOCK_SIZE]); blocks],
         }
     }
@@ -247,7 +248,7 @@ fn prefetch_block(ptr: *const Block32) {
 }
 
 #[inline]
-fn dot_q8_row(w_q: &[Block32], w_s: &[f32], x_q: &[Block32], x_s: &[f32]) -> f32 {
+pub(crate) fn dot_q8_row(w_q: &[Block32], w_s: &[f32], x_q: &[Block32], x_s: &[f32]) -> f32 {
     let n_blocks = x_s.len();
     let mut sum = 0.0_f32;
     for b in 0..n_blocks {
@@ -301,6 +302,8 @@ struct PoolShared {
 pub struct MatmulPool {
     shared: Arc<PoolShared>,
     handles: Vec<thread::JoinHandle<()>>,
+    #[cfg(target_os = "ps3")]
+    spu: Option<crate::spu_matmul::SpuMatmulEngine>,
 }
 
 impl MatmulPool {
@@ -337,7 +340,23 @@ impl MatmulPool {
             }));
         }
 
-        Self { shared, handles }
+        #[cfg(target_os = "ps3")]
+        let spu = crate::spu_matmul::SpuMatmulEngine::try_new(5);
+
+        Self {
+            shared,
+            handles,
+            #[cfg(target_os = "ps3")]
+            spu,
+        }
+    }
+
+    pub fn backend_label(&self) -> String {
+        #[cfg(target_os = "ps3")]
+        if let Some(ref spu) = self.spu {
+            return format!("{} PS3 Cell SPUs", spu.num_spus());
+        }
+        format!("PS3 Cell PPU ({} threads)", self.shared.n_threads)
     }
 
     pub fn matmul(
@@ -349,6 +368,33 @@ impl MatmulPool {
         scratch: &mut QuantScratch,
     ) {
         let d = xout.len();
+
+        #[cfg(target_os = "ps3")]
+        if let Some(ref spu) = self.spu {
+            if d >= 64 {
+                match w {
+                    WeightMatrix::F32(data) => {
+                        if spu.matmul_f32(xout, x, data, n) {
+                            return;
+                        }
+                    }
+                    WeightMatrix::Q8_0 { quants, scales } => {
+                        let bpr = scratch.quantize(x);
+                        if spu.matmul_q8(
+                            xout,
+                            &scratch.quants[..bpr],
+                            &scratch.scales[..bpr],
+                            quants,
+                            scales,
+                            bpr,
+                        ) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
         let job = match w {
             WeightMatrix::F32(data) => JobKind::F32 {
                 out: xout.as_mut_ptr(),

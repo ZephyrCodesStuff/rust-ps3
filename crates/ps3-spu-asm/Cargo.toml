@@ -1,0 +1,8 @@
+[package]
+name = "ps3-spu-asm"
+version = "0.1.0"
+edition = "2021"
+description = "Cell SPU instruction encoder and assembler for the PlayStation 3 Rust SDK. Part of the `rust-ps3` project."
+license = "MIT OR Apache-2.0"
+
+[dependencies]

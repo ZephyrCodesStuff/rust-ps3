@@ -48,9 +48,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-spu-hello"
+version = "0.1.0"
+dependencies = [
+ "ps3",
+]
+
+[[package]]
 name = "example-tiny-llm"
 version = "0.1.0"
 dependencies = [
+ "ps3-macros",
+ "ps3-sys",
  "tiny_http",
 ]
 
@@ -119,6 +128,7 @@ version = "0.1.1"
 dependencies = [
  "lock_api",
  "ps3-macros",
+ "ps3-spu-asm",
  "ps3-sys",
  "serde",
  "talc",
@@ -130,9 +140,14 @@ name = "ps3-macros"
 version = "0.1.0"
 dependencies = [
  "proc-macro2",
+ "ps3-spu-asm",
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "ps3-spu-asm"
+version = "0.1.0"
 
 [[package]]
 name = "ps3-sys"

@@ -6,6 +6,8 @@
 //! - **`llama2.c` `.bin`** — e.g. `stories15M.bin` / `stories42M.bin` + `tokenizer.bin`
 
 mod gguf;
+#[cfg(target_os = "ps3")]
+mod spu_matmul;
 mod tokenizer;
 
 use std::fs::File;
@@ -264,12 +266,33 @@ struct RunState {
     logits: Vec<f32>,
     key_cache: Vec<f32>,
     value_cache: Vec<f32>,
+    rope_cos: Vec<f32>,
+    rope_sin: Vec<f32>,
     q_scratch: QuantScratch,
 }
 
 impl RunState {
     fn new(c: &Config) -> Self {
         let kv_dim = (c.dim * c.n_kv_heads) / c.n_heads;
+        let head_size = c.dim / c.n_heads;
+        let half_head = head_size / 2;
+
+        // Precompute RoPE cos/sin for all (pos, pair) so forward() does zero powf/cos/sin.
+        let mut inv_freq = Vec::with_capacity(half_head);
+        for j in 0..half_head {
+            inv_freq.push(1.0_f32 / c.rope_theta.powf((2 * j) as f32 / head_size as f32));
+        }
+        let mut rope_cos = Vec::with_capacity(c.seq_len * half_head);
+        let mut rope_sin = Vec::with_capacity(c.seq_len * half_head);
+        for pos in 0..c.seq_len {
+            let p = pos as f32;
+            for &freq in &inv_freq {
+                let angle = p * freq;
+                rope_cos.push(angle.cos());
+                rope_sin.push(angle.sin());
+            }
+        }
+
         Self {
             x: vec![0.0; c.dim],
             xb: vec![0.0; c.dim],
@@ -281,6 +304,8 @@ impl RunState {
             logits: vec![0.0; c.vocab_size],
             key_cache: vec![0.0; c.n_layers * c.seq_len * kv_dim],
             value_cache: vec![0.0; c.n_layers * c.seq_len * kv_dim],
+            rope_cos,
+            rope_sin,
             q_scratch: QuantScratch::new(c.dim.max(c.hidden_dim)),
         }
     }
@@ -342,14 +367,15 @@ fn forward(t: &Transformer, s: &mut RunState, token: usize, pos: usize, pool: &M
         pool.matmul(k_slice, &s.xb, &lw.wk, dim, &mut s.q_scratch);
         pool.matmul(v_slice, &s.xb, &lw.wv, dim, &mut s.q_scratch);
 
-        // Interleaved RoPE (matches both GGUF Llama and llama2.c)
+        // Interleaved RoPE using precomputed cos/sin table (zero powf/cos/sin per token)
+        let half_head = head_size / 2;
+        let cos_row = &s.rope_cos[pos * half_head..(pos + 1) * half_head];
+        let sin_row = &s.rope_sin[pos * half_head..(pos + 1) * half_head];
         let mut i = 0;
         while i < dim {
-            let head_dim = (i % head_size) as f32;
-            let freq = 1.0_f32 / c.rope_theta.powf(head_dim / head_size as f32);
-            let val = pos as f32 * freq;
-            let fcr = val.cos();
-            let fci = val.sin();
+            let pair = (i % head_size) >> 1;
+            let fcr = cos_row[pair];
+            let fci = sin_row[pair];
 
             let q0 = s.q[i];
             let q1 = s.q[i + 1];
@@ -663,14 +689,20 @@ fn handle_request(
                 Ok(())
             });
             if let Ok((count, tps)) = res {
-                let footer = format!("\n\n[{count} tokens @ {tps:.2} tok/s on PS3 Cell PPU]");
+                let backend = pool.backend_label();
+                let footer = format!("\n\n[{count} tokens @ {tps:.2} tok/s on {backend}]");
                 let _ = tx.send(footer.into_bytes());
             }
         });
 
-        let header = Header::from_bytes("Content-Type", "text/plain; charset=utf-8").unwrap();
+        let headers = vec![
+            Header::from_bytes("Content-Type", "text/plain; charset=utf-8").unwrap(),
+            Header::from_bytes("X-Content-Type-Options", "nosniff").unwrap(),
+            Header::from_bytes("Cache-Control", "no-cache").unwrap(),
+        ];
         let reader = ChannelReader { rx, buf: Vec::new(), offset: 0 };
-        let response = Response::new(StatusCode(200), vec![header], reader, None, None);
+        let response = Response::new(StatusCode(200), headers, reader, None, None)
+            .with_chunked_threshold(1);
         request.respond(response)
     } else {
         let header = Header::from_bytes("Content-Type", "text/html; charset=utf-8").unwrap();
@@ -713,6 +745,10 @@ fn main() {
         "tokenizer.bin",
     ];
 
+    let matmul_pool = MatmulPool::new(n_threads);
+    println!("Matmul backend: {}", matmul_pool.backend_label());
+    let pool = Arc::new(std::sync::Mutex::new(matmul_pool));
+
     let t0 = Instant::now();
     let (model, tok) = if let Some(gguf_path) = find_first_existing(&gguf_candidates) {
         println!("Loading GGUF model from {}...", gguf_path.display());
@@ -729,7 +765,6 @@ fn main() {
 
     let model = Arc::new(model);
     let tok = Arc::new(tok);
-    let pool = Arc::new(std::sync::Mutex::new(MatmulPool::new(n_threads)));
     println!("Loaded {:?} in {:.2?}", model.config, t0.elapsed());
 
     // // 1. Immediate TTY demo
@@ -750,15 +785,25 @@ fn main() {
     match Server::http("0.0.0.0:8080") {
         Ok(server) => {
             println!("HTTP streaming UI listening on http://0.0.0.0:8080/");
-            for request in server.incoming_requests() {
-                let model = Arc::clone(&model);
-                let tok = Arc::clone(&tok);
-                let pool = Arc::clone(&pool);
-                thread::spawn(move || {
-                    if let Err(e) = handle_request(request, model, tok, pool) {
-                        eprintln!("client error: {e}");
+            let poll_timeout = std::time::Duration::from_millis(500);
+            loop {
+                match server.recv_timeout(poll_timeout) {
+                    Ok(Some(request)) => {
+                        let model = Arc::clone(&model);
+                        let tok = Arc::clone(&tok);
+                        let pool = Arc::clone(&pool);
+                        thread::spawn(move || {
+                            if let Err(e) = handle_request(request, model, tok, pool) {
+                                eprintln!("client error: {e}");
+                            }
+                        });
                     }
-                });
+                    Ok(None) => thread::yield_now(),
+                    Err(e) => {
+                        eprintln!("HTTP accept error: {e}");
+                        break;
+                    }
+                }
             }
         }
         Err(e) => eprintln!("HTTP bind failed: {e}"),
